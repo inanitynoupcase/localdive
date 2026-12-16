@@ -1,0 +1,46 @@
+name: desktop
+
+on:
+  push:
+    branches: ["e2e/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: probe ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+      - run: uv sync --all-extras --no-extra voxcpm
+      - name: Probe the desktop
+        shell: bash
+        env:
+          E2E_URL: ${{ secrets.E2E_URL }}
+          E2E_KEY: ${{ secrets.E2E_KEY }}
+          PYTHONUTF8: "1"
+        run: |
+          uv run python tests/desktop/forward.py 11434 > forward.txt 2>&1 &
+          sleep 3
+          uv run python tests/desktop/probe.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: desktop-${{ matrix.os }}
+          path: desktop-results/
