@@ -1,8 +1,5 @@
 from typing import Any
 
-from localdive.grounding._mapping import first_json, json_point, malformed
-from localdive.interfaces import Point, Shot
-
 POINT = {
     "properties": {
         "x": {
@@ -78,21 +75,3 @@ def build_deixis_prompt(target: str, task: str = "click", refusal: bool = True) 
         f" Your target is:\n{target}"
     )
 
-
-def parse_deixis(
-    text: str,
-    shot: Shot,
-    model_size: tuple[int, int] | None = None,
-) -> Point:
-    data = first_json(text)
-    if data is None:
-        return malformed(shot)
-    return json_point(data, shot, model_size or shot.image.size, normalized=True)
-
-
-class DeixisAdapter:
-    def prompt(self, target: str) -> str:
-        return build_deixis_prompt(target)
-
-    def parse(self, text: str, shot: Shot, model_size: tuple[int, int]) -> Point:
-        return parse_deixis(text, shot, model_size)

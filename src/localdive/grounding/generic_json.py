@@ -1,29 +1,13 @@
-from localdive.grounding._mapping import first_json, json_point, malformed
-from localdive.interfaces import Point, Shot
+from localdive.grounding.deixis import schema_for
+
+SCHEMA = schema_for("click")
 
 
 def build_generic_prompt(target: str) -> str:
     return (
-        f'Locate "{target}" in this screenshot. Return only one JSON object: '
-        '{"x": 123, "y": 456} with absolute pixel coordinates in the image you received, '
-        'or {"found": false} when the target is absent.'
+        f"Find this element in the screenshot: {target}\n"
+        "Answer with one JSON object and nothing else. "
+        'Use {"x": <integer>, "y": <integer>} for the middle of the element, on a grid from 0 to '
+        "1000 where x runs from the left edge to the right edge and y from the top to the bottom. "
+        'Use {"not_found": true} when the element is not in the screenshot.'
     )
-
-
-def parse_generic_json(
-    text: str,
-    shot: Shot,
-    model_size: tuple[int, int] | None = None,
-) -> Point:
-    data = first_json(text)
-    if data is None:
-        return malformed(shot)
-    return json_point(data, shot, model_size or shot.image.size, normalized=False)
-
-
-class GenericJSONAdapter:
-    def prompt(self, target: str) -> str:
-        return build_generic_prompt(target)
-
-    def parse(self, text: str, shot: Shot, model_size: tuple[int, int]) -> Point:
-        return parse_generic_json(text, shot, model_size)
