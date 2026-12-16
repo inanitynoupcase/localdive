@@ -1,0 +1,49 @@
+name: desktop
+
+on:
+  push:
+    branches: ["e2e/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    name: desktop ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ["macos-latest", "windows-latest"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+      - run: uv sync --all-extras --no-extra voxcpm
+      - name: Desktop command
+        shell: bash
+        env:
+          E2E_URL: ${{ secrets.E2E_URL }}
+          E2E_KEY: ${{ secrets.E2E_KEY }}
+          PYTHONUTF8: "1"
+        run: |
+          source .venv/bin/activate 2>/dev/null || source .venv/Scripts/activate
+          python .desktop-forward.py 11434 > forward.txt 2>&1 &
+          sleep 3
+          mkdir -p desktop-results
+          localdive doctor
+          python -c "import platform; print(platform.platform())"
+          echo done > desktop-results/ok.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: desktop-${{ matrix.os }}
+          path: desktop-results/
