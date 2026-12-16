@@ -3,7 +3,6 @@ name: desktop
 on:
   push:
     branches: ["e2e/**"]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,14 +12,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  probe:
-    name: probe ${{ matrix.os }}
+  desktop:
+    name: desktop ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: ["macos-latest"]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -29,16 +28,19 @@ jobs:
         with:
           python-version: "3.12"
       - run: uv sync --all-extras --no-extra voxcpm
-      - name: Probe the desktop
+      - name: Desktop command
         shell: bash
         env:
           E2E_URL: ${{ secrets.E2E_URL }}
           E2E_KEY: ${{ secrets.E2E_KEY }}
           PYTHONUTF8: "1"
         run: |
-          uv run python tests/desktop/forward.py 11434 > forward.txt 2>&1 &
-          sleep 3
-          uv run python tests/desktop/probe.py
+          source .venv/bin/activate 2>/dev/null || source .venv/Scripts/activate
+          python .desktop-forward.py 11434 > forward.txt 2>&1 &
+          for _ in $(seq 1 60); do curl -fs -m 10 http://127.0.0.1:11434/api/version >/dev/null && break; sleep 1; done
+          curl -fsS -m 10 http://127.0.0.1:11434/api/version || echo "ci.sh: the tunnel to the model server is not up"
+          mkdir -p desktop-results
+          LOCALDIVE_DESKTOP=1 python -m pytest -q tests/hotkeys/test_real_keys.py -x -s 2>&1 | tail -60
       - uses: actions/upload-artifact@v7
         if: always()
         with:

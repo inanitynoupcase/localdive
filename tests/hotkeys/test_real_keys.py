@@ -282,9 +282,10 @@ def test_localdive_up_opens_its_bar_with_the_key_it_moved_to(user: User) -> None
         bar.start()
         assert user.until(lambda: seen.of("shortcuts") == [MOVED])
         replaced = [notice for notice in seen.of("notice") if notice["code"] == "hotkey_replaced"]
+        defaults = GlobalHotkeys.defaults()  # macOS names the Alt key Option
         assert [(notice["values"]["key"], notice["values"]["new"]) for notice in replaced] == [
-            ("ctrl+alt+space", "ctrl+alt+shift+space"),
-            ("ctrl+alt+l", "ctrl+shift+space"),
+            (defaults["ptt"], "ctrl+alt+shift+space"),
+            (defaults["textbox"], "ctrl+shift+space"),
         ]
         assert user.until(lambda: bar.pill.is_collapsed)  # nobody used it yet
         # The key that another program has does not open this bar.
